@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>立体方块过马路 · Three.js Crossy Road</title>
+  <style>
+    :root {
+      --ink: #17322b;
+      --cream: #fff7dc;
+      --mint: #d9f9cf;
+      --glass: rgba(255, 247, 220, 0.72);
+      --glass-strong: rgba(255, 247, 220, 0.92);
+      --orange: #ff8d58;
+      --blue: #5bc7ff;
+      --shadow: rgba(23, 50, 43, 0.22);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 15% 12%, rgba(255, 255, 255, 0.95) 0 6%, transparent 7%),
+        radial-gradient(circle at 80% 18%, rgba(255, 255, 255, 0.62) 0 5%, transparent 6%),
+        linear-gradient(180deg, #aee8ff 0%, #d7f5ff 38%, #fff2c9 100%);
+      color: var(--ink);
+      font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+      user-select: none;
+      touch-action: none;
+    }
+
+    #app {
+      position: fixed;
+      inset: 0;
+      isolation: isolate;
+    }
+
+    #scene {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      outline: none;
+    }
+
+    #scene.vibe {
+      animation: hitVibe 0.42s ease both;
+    }
+
+    .grain {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.17;
+      mix-blend-mode: multiply;
+      background-image:
+        linear-gradient(90deg, rgba(23, 50, 43, 0.05) 1px, transparent 1px),
+        linear-gradient(rgba(23, 50, 43, 0.05) 1px, transparent 1px);
+      background-size: 18px 18px;
+      mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 86%, transparent 100%);
+      z-index: 1;
+    }
+
+    .hud {
+      position: absolute;
+      top: max(18px, env(safe-area-inset-top));
+      left: 20px;
+      right: 20px;
+      z-index: 4;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: start;
+      gap: 16px;
+      pointer-events: none;
+    }
+
+    .brand,
+    .score-card,
+    .help-card {
+      border: 2px solid rgba(23, 50, 43, 0.14);
+      background: var(--glass);
+      backdrop-filter: blur(16px);
+      box-shadow: 0 18px 42px var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    }
+
+    .brand {
+      width: fit-content;
+      max-width: 360px;
+      padding: 14px 18px 13px;
+      border-radius: 24px;
+      transform: rotate(-1.2deg);
+    }
+
+    .brand h1 {
+      font-family: Impact, "Arial Black", sans-serif;
+      font-size: clamp(24px, 4vw, 46px);
+      line-height: 0.86;
+      letter-spacing: 1px;
+      color: #17322b;
+      text-shadow: 0 3px 0 #fff0b9, 0 6px 0 rgba(255, 141, 88, 0.38);
+      white-space: nowrap;
+    }
+
+    .brand p,
+    .help-card {
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .brand p {
+      margin-top: 8px;
+      color: rgba(23, 50, 43, 0.68);
+    }
+
+    .score-card {
+      min-width: 210px;
+      padding: 12px 18px;
+      border-radius: 999px;
+      text-align: center;
+    }
+
+    .score-card .label {
+      display: block;
+      color: rgba(23, 50, 43, 0.58);
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+
+    .score-card strong {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 10px;
+      margin-top: 2px;
+      font-family: Impact, "Arial Black", sans-serif;
+      font-size: 38px;
+      line-height: 1;
+      color: var(--orange);
+      text-shadow: 0 2px 0 #fff4bc;
+    }
+
+    .score-card small {
+      color: rgba(23, 50, 43, 0.68);
+      font-family: "Trebuchet MS", sans-serif;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .help-card {
+      justify-self: end;
+      max-width: 330px;
+      padding: 14px 18px;
+      border-radius: 22px;
+      line-height: 1.55;
+      color: rgba(23, 50, 43, 0.72);
+      text-align: right;
+      transform: rotate(1.1deg);
+    }
+
+    .help-card b {
+      color: #0e7f6d;
+    }
+
+    .toast {
+      position: absolute;
+      left: 50%;
+      bottom: max(28px, env(safe-area-inset-bottom));
+      z-index: 5;
+      translate: -50% 0;
+      padding: 12px 18px;
+      border-radius: 999px;
+      border: 2px solid rgba(23, 50, 43, 0.12);
+      background: var(--glass-strong);
+      box-shadow: 0 16px 34px var(--shadow);
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      pointer-events: none;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 8;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: radial-gradient(circle at center, rgba(255, 247, 220, 0.36), rgba(23, 50, 43, 0.16));
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 220ms ease;
+    }
+
+    .overlay.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal {
+      width: min(430px, 94vw);
+      padding: 30px;
+      border: 3px solid rgba(23, 50, 43, 0.16);
+      border-radius: 34px;
+      background: rgba(255, 247, 220, 0.96);
+      box-shadow: 0 32px 80px rgba(23, 50, 43, 0.28), inset 0 2px 0 #fff;
+      text-align: center;
+      transform: translateY(14px) scale(0.96);
+      transition: transform 260ms cubic-bezier(.2, 1.35, .35, 1);
+    }
+
+    .overlay.show .modal {
+      transform: translateY(0) scale(1);
+    }
+
+    .modal h2 {
+      font-family: Impact, "Arial Black", sans-serif;
+      font-size: 58px;
+      line-height: 0.9;
+      color: #ef5d5d;
+      text-shadow: 0 4px 0 #ffe6a9;
+    }
+
+    .modal p {
+      margin: 14px 0 22px;
+      color: rgba(23, 50, 43, 0.72);
+      font-weight: 800;
+      line-height: 1.6;
+    }
+
+    .button {
+      appearance: none;
+      border: 0;
+      border-radius: 999px;
+      padding: 15px 24px;
+      background: linear-gradient(180deg, #ffb071, #ff7d54);
+      color: #3c2115;
+      box-shadow: 0 9px 0 #cd543a, 0 18px 34px rgba(255, 125, 84, 0.32);
+      cursor: pointer;
+      font: 900 15px "Trebuchet MS", sans-serif;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      transition: transform 150ms ease, box-shadow 150ms ease;
+    }
+
+    .button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 11px 0 #cd543a, 0 22px 38px rgba(255, 125, 84, 0.36);
+    }
+
+    .button:active {
+      transform: translateY(7px);
+      box-shadow: 0 2px 0 #cd543a, 0 10px 20px rgba(255, 125, 84, 0.24);
+    }
+
+    .touch-pad {
+      position: absolute;
+      right: 24px;
+      bottom: max(24px, env(safe-area-inset-bottom));
+      z-index: 7;
+      display: none;
+      grid-template-columns: repeat(3, 58px);
+      grid-template-rows: repeat(3, 58px);
+      gap: 8px;
+    }
+
+    .touch-pad button {
+      border: 2px solid rgba(23, 50, 43, 0.14);
+      border-radius: 20px;
+      background: var(--glass-strong);
+      box-shadow: 0 10px 28px var(--shadow), inset 0 1px 0 #fff;
+      color: var(--ink);
+      font: 900 24px "Trebuchet MS", sans-serif;
+    }
+
+    .touch-pad button:active {
+      transform: scale(0.92);
+      background: #fff0b9;
+    }
+
+    .touch-pad [data-dir="up"] { grid-column: 2; grid-row: 1; }
+    .touch-pad [data-dir="left"] { grid-column: 1; grid-row: 2; }
+    .touch-pad [data-dir="right"] { grid-column: 3; grid-row: 2; }
+    .touch-pad [data-dir="down"] { grid-column: 2; grid-row: 3; }
+
+    .error {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      display: none;
+      place-items: center;
+      padding: 28px;
+      background: #fff7dc;
+      color: var(--ink);
+      text-align: center;
+      font-weight: 900;
+      line-height: 1.6;
+    }
+
+    @keyframes hitVibe {
+      0%, 100% { transform: translate(0, 0); filter: saturate(1); }
+      18% { transform: translate(-8px, 4px); filter: saturate(1.4); }
+      38% { transform: translate(7px, -3px); }
+      58% { transform: translate(-4px, -2px); }
+      78% { transform: translate(3px, 3px); }
+    }
+
+    @media (max-width: 760px) {
+      .hud {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+
+      .brand,
+      .score-card,
+      .help-card {
+        justify-self: start;
+        max-width: calc(100vw - 40px);
+      }
+
+      .brand h1 {
+        font-size: 29px;
+      }
+
+      .score-card {
+        min-width: 168px;
+        text-align: left;
+      }
+
+      .score-card strong {
+        font-size: 30px;
+      }
+
+      .help-card {
+        display: none;
+      }
+
+      .toast {
+        left: 18px;
+        right: auto;
+        bottom: max(22px, env(safe-area-inset-bottom));
+        translate: 0 0;
+        max-width: 48vw;
+      }
+
+      .touch-pad {
+        display: grid;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <canvas id="scene" aria-label="Three.js Crossy Road 游戏画布" tabindex="0"></canvas>
+    <div class="grain" aria-hidden="true"></div>
+
+    <header class="hud" aria-label="游戏状态">
+      <section class="brand">
+        <h1>方块过马路</h1>
+        <p>Three.js Toybox Crossing</p>
+      </section>
+      <section class="score-card">
+        <span class="label">当前分数</span>
+        <strong><span id="score">0</span><small>最佳 <span id="best">0</span></small></strong>
+      </section>
+      <section class="help-card">
+        <b>方向键 / WASD</b> 移动小鸡<br />
+        穿过车流，踩住木筏过河。<br />
+        <b>R / 空格</b> 失败后重新开始
+      </section>
+    </header>
+
+    <div class="toast" id="status">向前跳，别停在车道上</div>
+
+    <section class="overlay" id="overlay" aria-hidden="true">
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+        <h2 id="resultTitle">撞飞了！</h2>
+        <p id="resultText">本局分数 0，按下按钮或空格再来一次。</p>
+        <button class="button" id="restart">重新开始</button>
+      </div>
+    </section>
+
+    <nav class="touch-pad" aria-label="触控方向键">
+      <button type="button" data-dir="up" aria-label="向前">▲</button>
+      <button type="button" data-dir="left" aria-label="向左">◀</button>
+      <button type="button" data-dir="right" aria-label="向右">▶</button>
+      <button type="button" data-dir="down" aria-label="向后">▼</button>
+    </nav>
+
+    <div class="error" id="error">
+      three.js 加载失败。请确认网络可访问 CDN，或使用本地静态服务器打开页面。
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
+
+    const canvas = document.querySelector('#scene');
+    const scoreEl = document.querySelector('#score');
+    const bestEl = document.querySelector('#best');
+    const statusEl = document.querySelector('#status');
+    const overlay = document.querySelector('#overlay');
+    const resultTitle = document.querySelector('#resultTitle');
+    const resultText = document.querySelector('#resultText');
+    const restartButton = document.querySelector('#restart');
+    const TILE = 2;
+    const HALF_COLUMNS = 5;
+    const WORLD_WIDTH = TILE * (HALF_COLUMNS * 2 + 1);
+    const LANES_AHEAD = 28;
+    const LANES_BEHIND = 8;
+    const clock = new THREE.Clock();
+
+    const palette = {
+      grass: 0x7fd66b,
+      grassDark: 0x52a94d,
+      road: 0x4c5662,
+      roadStripe: 0xfbe6a3,
+      river: 0x42bdf2,
+      riverDark: 0x1f91c7,
+      sand: 0xffe0a0,
+      trunk: 0x9b6138,
+      leaf: 0x3fa85f,
+      chicken: 0xfff3bf,
+      wing: 0xffc76d,
+      beak: 0xff8d44,
+      comb: 0xee5f5b,
+      shadow: 0x28443b
+    };
+
+    const state = {
+      lanes: new Map(),
+      highestLane: 0,
+      minLane: -5,
+      score: 0,
+      best: Number(localStorage.getItem('crossy-three-best') || 0),
+      gameOver: false,
+      reason: '撞飞了！',
+      cameraShake: 0,
+      laneSeed: 11
+    };
+
+    bestEl.textContent = state.best;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xbdeeff);
+    scene.fog = new THREE.Fog(0xbdeeff, 34, 72);
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    const camera = new THREE.OrthographicCamera(-12, 12, 8, -8, 0.1, 120);
+    camera.position.set(12, 15, 13);
+    camera.lookAt(0, 0, 0);
+
+    const hemi = new THREE.HemisphereLight(0xffffff, 0x74a078, 2.4);
+    scene.add(hemi);
+
+    const sun = new THREE.DirectionalLight(0xffffff, 2.8);
+    sun.position.set(-8, 18, 12);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -28;
+    sun.shadow.camera.right = 28;
+    sun.shadow.camera.top = 28;
+    sun.shadow.camera.bottom = -28;
+    scene.add(sun);
+
+    const materials = {
+      grass: mat(palette.grass, 0.88, 0.28),
+      grassDark: mat(palette.grassDark, 0.9, 0.25),
+      road: mat(palette.road, 0.82, 0.38),
+      stripe: mat(palette.roadStripe, 0.76, 0.34),
+      river: mat(palette.river, 0.62, 0.62),
+      riverDark: mat(palette.riverDark, 0.64, 0.58),
+      sand: mat(palette.sand, 0.8, 0.32),
+      trunk: mat(palette.trunk, 0.82, 0.36),
+      leaf: mat(palette.leaf, 0.86, 0.26),
+      chicken: mat(palette.chicken, 0.72, 0.38),
+      wing: mat(palette.wing, 0.72, 0.42),
+      beak: mat(palette.beak, 0.66, 0.46),
+      comb: mat(palette.comb, 0.7, 0.42),
+      white: mat(0xffffff, 0.68, 0.4),
+      black: mat(0x15251f, 0.7, 0.4),
+      wheel: mat(0x1f2d34, 0.88, 0.26),
+      log: mat(0xb87443, 0.78, 0.38),
+      logCap: mat(0xffc070, 0.78, 0.34),
+      shadow: mat(palette.shadow, 0.9, 0.1)
+    };
+
+    const laneRoot = new THREE.Group();
+    const obstacleRoot = new THREE.Group();
+    const decoRoot = new THREE.Group();
+    const sparkleRoot = new THREE.Group();
+    scene.add(laneRoot, obstacleRoot, decoRoot, sparkleRoot);
+
+    const player = createPlayer();
+    player.gridLane = 0;
+    player.moving = false;
+    player.start = new THREE.Vector3();
+    player.end = new THREE.Vector3();
+    player.moveElapsed = 0;
+    player.moveDuration = 0.16;
+    player.queue = null;
+    player.position.set(0, 0.35, 0);
+    scene.add(player);
+
+    createSkyToys();
+    resetGame();
+    resize();
+    window.addEventListener('resize', resize);
+    window.addEventListener('keydown', handleKeyDown);
+    restartButton.addEventListener('click', resetGame);
+    document.querySelectorAll('.touch-pad button').forEach((button) => {
+      button.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        requestMove(button.dataset.dir);
+      });
+    });
+    canvas.focus();
+    requestAnimationFrame(loop);
+
+    function mat(color, roughness = 0.8, metalness = 0.1) {
+      return new THREE.MeshStandardMaterial({ color, roughness, metalness });
+    }
+
+    function resize() {
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      renderer.setSize(width, height, false);
+      const aspect = width / height;
+      const zoom = width < 760 ? 7.4 : 9.2;
+      camera.left = -zoom * aspect;
+      camera.right = zoom * aspect;
+      camera.top = zoom;
+      camera.bottom = -zoom;
+      camera.updateProjectionMatrix();
+    }
+
+    function resetGame() {
+      state.gameOver = false;
+      state.score = 0;
+      state.highestLane = 0;
+      state.cameraShake = 0;
+      state.reason = '撞飞了！';
+      scoreEl.textContent = '0';
+      statusEl.textContent = '向前跳，别停在车道上';
+      overlay.classList.remove('show');
+      overlay.setAttribute('aria-hidden', 'true');
+      clearGroup(laneRoot);
+      clearGroup(obstacleRoot);
+      clearGroup(decoRoot);
+      state.lanes.clear();
+      player.position.set(0, 0.35, 0);
+      player.rotation.set(0, 0, 0);
+      player.gridLane = 0;
+      player.moving = false;
+      player.queue = null;
+      for (let lane = state.minLane; lane <= LANES_AHEAD; lane++) {
+        addLane(lane);
+      }
+      canvas.classList.remove('vibe');
+      canvas.focus();
+    }
+
+    function clearGroup(group) {
+      while (group.children.length) {
+        const child = group.children[0];
+        group.remove(child);
+        child.traverse((node) => {
+          if (node.geometry) node.geometry.dispose();
+        });
+      }
+    }
+
+    function addLane(index) {
+      if (state.lanes.has(index)) return;
+      const lane = createLane(index);
+      state.lanes.set(index, lane);
+      laneRoot.add(lane.ground);
+      lane.decorations.forEach((item) => decoRoot.add(item));
+      lane.objects.forEach((item) => obstacleRoot.add(item.mesh));
+    }
+
+    function createLane(index) {
+      const random = seeded(index);
+      let type = 'grass';
+      if (index > 1) {
+        const roll = random();
+        type = roll < 0.42 ? 'road' : roll < 0.68 ? 'river' : 'grass';
+      }
+      if (index <= 1) type = 'grass';
+
+      const ground = new THREE.Group();
+      ground.position.z = -index * TILE;
+      const baseMat = type === 'road' ? materials.road : type === 'river' ? materials.river : materials.grass;
+      const base = cube(WORLD_WIDTH + 5, 0.22, TILE * 0.98, baseMat);
+      base.position.y = -0.13;
+      base.receiveShadow = true;
+      ground.add(base);
+
+      if (type === 'road') {
+        for (let x = -HALF_COLUMNS; x <= HALF_COLUMNS; x += 2) {
+          const stripe = cube(0.92, 0.035, 0.08, materials.stripe);
+          stripe.position.set(x * TILE, 0.02, 0);
+          ground.add(stripe);
+        }
+      }
+
+      if (type === 'river') {
+        const highlight = cube(WORLD_WIDTH + 5, 0.035, 0.2, materials.riverDark);
+        highlight.position.set(0, 0.025, -0.54);
+        ground.add(highlight);
+      }
+
+      const lane = {
+        index,
+        type,
+        ground,
+        direction: random() > 0.5 ? 1 : -1,
+        speed: 1.2 + random() * 1.9 + Math.min(index, 22) * 0.025,
+        objects: [],
+        decorations: []
+      };
+
+      if (type === 'grass') fillGrass(lane, random);
+      if (type === 'road') fillRoad(lane, random);
+      if (type === 'river') fillRiver(lane, random);
+      return lane;
+    }
+
+    function fillGrass(lane, random) {
+      const slots = [];
+      for (let col = -HALF_COLUMNS; col <= HALF_COLUMNS; col++) {
+        const protectedStart = lane.index <= 1 && Math.abs(col) <= 1;
+        if (!protectedStart && random() > 0.67) slots.push(col);
+      }
+      slots.slice(0, 6).forEach((col) => {
+        const tree = createTree(0.75 + random() * 0.42);
+        tree.position.set(col * TILE + (random() - 0.5) * 0.42, 0, -lane.index * TILE + (random() - 0.5) * 0.46);
+        lane.decorations.push(tree);
+      });
+
+      for (let i = 0; i < 6; i++) {
+        if (random() > 0.55) {
+          const tuft = cube(0.18 + random() * 0.15, 0.12, 0.18 + random() * 0.2, materials.grassDark);
+          tuft.position.set(
+            (random() - 0.5) * (WORLD_WIDTH + 2),
+            0.06,
+            -lane.index * TILE + (random() - 0.5) * 1.3
+          );
+          tuft.castShadow = true;
+          lane.decorations.push(tuft);
+        }
+      }
+    }
+
+    function fillRoad(lane, random) {
+      const count = 2 + Math.floor(random() * 3);
+      const gap = (WORLD_WIDTH + 9) / count;
+      for (let i = 0; i < count; i++) {
+        const truck = random() > 0.7;
+        const car = createVehicle(truck, random);
+        const x = -WORLD_WIDTH / 2 - 4 + i * gap + random() * 2.2;
+        car.position.set(x, 0.35, -lane.index * TILE);
+        car.userData.halfWidth = truck ? 1.15 : 0.82;
+        car.userData.direction = lane.direction;
+        car.userData.speed = lane.speed * (truck ? 0.92 : 1.18);
+        lane.objects.push({ mesh: car, kind: 'vehicle' });
+      }
+    }
+
+    function fillRiver(lane, random) {
+      const count = 3 + Math.floor(random() * 2);
+      const gap = (WORLD_WIDTH + 8) / count;
+      for (let i = 0; i < count; i++) {
+        const log = createLog(1.45 + random() * 0.7);
+        const x = -WORLD_WIDTH / 2 - 3 + i * gap + random() * 1.8;
+        log.position.set(x, 0.12, -lane.index * TILE);
+        log.userData.halfWidth = log.userData.length / 2;
+        log.userData.direction = lane.direction;
+        log.userData.speed = lane.speed * 0.76;
+        lane.objects.push({ mesh: log, kind: 'log' });
+      }
+    }
+
+    function createVehicle(truck, random) {
+      const group = new THREE.Group();
+      const colors = [0xff6b6b, 0xffb45c, 0x5cc8ff, 0xa884ff, 0x55d88b];
+      const bodyMat = mat(colors[Math.floor(random() * colors.length)], 0.58, 0.24);
+      const body = cube(truck ? 2.3 : 1.62, 0.58, 1.05, bodyMat);
+      body.position.y = 0.32;
+      group.add(body);
+      const cabin = cube(truck ? 0.92 : 0.78, 0.52, 0.84, materials.white);
+      cabin.position.set(truck ? 0.38 : -0.08, 0.82, 0);
+      group.add(cabin);
+      [-0.58, 0.58].forEach((z) => {
+        [-0.65, 0.65].forEach((x) => {
+          const wheel = cylinder(0.18, 0.16, materials.wheel);
+          wheel.rotation.z = Math.PI / 2;
+          wheel.position.set(x * (truck ? 1.3 : 1), 0.12, z);
+          group.add(wheel);
+        });
+      });
+      group.castShadow = true;
+      return group;
+    }
+
+    function createLog(length) {
+      const group = new THREE.Group();
+      const body = cube(length, 0.34, 0.78, materials.log);
+      body.position.y = 0.2;
+      group.add(body);
+      [-length / 2 + 0.12, length / 2 - 0.12].forEach((x) => {
+        const cap = cube(0.12, 0.38, 0.82, materials.logCap);
+        cap.position.set(x, 0.2, 0);
+        group.add(cap);
+      });
+      group.userData.length = length;
+      group.castShadow = true;
+      return group;
+    }
+
+    function createTree(scale) {
+      const group = new THREE.Group();
+      const trunk = cube(0.34 * scale, 0.72 * scale, 0.34 * scale, materials.trunk);
+      trunk.position.y = 0.36 * scale;
+      const crown = cube(0.92 * scale, 0.92 * scale, 0.92 * scale, materials.leaf);
+      crown.position.y = 1.08 * scale;
+      const top = cube(0.62 * scale, 0.5 * scale, 0.62 * scale, materials.grassDark);
+      top.position.y = 1.72 * scale;
+      group.add(trunk, crown, top);
+      group.castShadow = true;
+      return group;
+    }
+
+    function createPlayer() {
+      const group = new THREE.Group();
+      const body = cube(0.72, 0.72, 0.72, materials.chicken);
+      body.position.y = 0.55;
+      const head = cube(0.54, 0.5, 0.54, materials.chicken);
+      head.position.set(0, 1.13, -0.12);
+      const beak = cube(0.22, 0.16, 0.28, materials.beak);
+      beak.position.set(0, 1.15, -0.48);
+      const combA = cube(0.16, 0.28, 0.14, materials.comb);
+      combA.position.set(-0.13, 1.48, -0.12);
+      const combB = cube(0.16, 0.36, 0.14, materials.comb);
+      combB.position.set(0.1, 1.52, -0.1);
+      const wingL = cube(0.18, 0.42, 0.46, materials.wing);
+      wingL.position.set(-0.46, 0.55, 0);
+      const wingR = cube(0.18, 0.42, 0.46, materials.wing);
+      wingR.position.set(0.46, 0.55, 0);
+      const eyeL = cube(0.08, 0.08, 0.04, materials.black);
+      eyeL.position.set(-0.13, 1.21, -0.405);
+      const eyeR = cube(0.08, 0.08, 0.04, materials.black);
+      eyeR.position.set(0.13, 1.21, -0.405);
+      const footL = cube(0.2, 0.11, 0.32, materials.beak);
+      footL.position.set(-0.22, 0.06, -0.08);
+      const footR = cube(0.2, 0.11, 0.32, materials.beak);
+      footR.position.set(0.22, 0.06, -0.08);
+      group.add(body, head, beak, combA, combB, wingL, wingR, eyeL, eyeR, footL, footR);
+      group.traverse((node) => {
+        if (node.isMesh) {
+          node.castShadow = true;
+          node.receiveShadow = true;
+        }
+      });
+      return group;
+    }
+
+    function createSkyToys() {
+      for (let i = 0; i < 9; i++) {
+        const cloud = new THREE.Group();
+        const size = 0.6 + (i % 3) * 0.18;
+        for (let j = 0; j < 3; j++) {
+          const puff = cube(size * (1 + j * 0.15), size * 0.42, size * 0.58, materials.white);
+          puff.position.set(j * size * 0.62, Math.sin(j) * 0.08, 0);
+          cloud.add(puff);
+        }
+        cloud.position.set(-13 + i * 3.8, 7.5 + (i % 2) * 0.9, -12 - i * 6);
+        sparkleRoot.add(cloud);
+      }
+    }
+
+    function cube(w, h, d, material) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    function cylinder(radius, depth, material) {
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, depth, 18), material);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    function handleKeyDown(event) {
+      const key = event.key.toLowerCase();
+      const map = {
+        arrowup: 'up',
+        w: 'up',
+        arrowdown: 'down',
+        s: 'down',
+        arrowleft: 'left',
+        a: 'left',
+        arrowright: 'right',
+        d: 'right'
+      };
+      if (map[key]) {
+        event.preventDefault();
+        requestMove(map[key]);
+      }
+      if (key === 'r' || key === ' ') {
+        event.preventDefault();
+        if (state.gameOver) resetGame();
+      }
+    }
+
+    function requestMove(direction) {
+      if (state.gameOver) return;
+      if (player.moving) {
+        player.queue = direction;
+        return;
+      }
+
+      const target = {
+        x: player.position.x,
+        lane: player.gridLane
+      };
+
+      if (direction === 'up') target.lane += 1;
+      if (direction === 'down') target.lane = Math.max(state.minLane, target.lane - 1);
+      if (direction === 'left') target.x -= TILE;
+      if (direction === 'right') target.x += TILE;
+
+      target.x = THREE.MathUtils.clamp(target.x, -HALF_COLUMNS * TILE, HALF_COLUMNS * TILE);
+      const targetZ = -target.lane * TILE;
+      if (target.x === player.position.x && targetZ === player.position.z) return;
+
+      player.start.copy(player.position);
+      player.end.set(target.x, 0.35, targetZ);
+      player.nextLane = target.lane;
+      player.moveElapsed = 0;
+      player.moving = true;
+      rotatePlayer(direction);
+      statusEl.textContent = target.lane > player.gridLane ? '漂亮！继续向前' : '小心观察节奏';
+    }
+
+    function rotatePlayer(direction) {
+      const rotations = {
+        up: 0,
+        down: Math.PI,
+        left: Math.PI / 2,
+        right: -Math.PI / 2
+      };
+      player.rotation.y = rotations[direction];
+    }
+
+    function updatePlayer(delta) {
+      if (!player.moving) return;
+      player.moveElapsed += delta;
+      const t = Math.min(1, player.moveElapsed / player.moveDuration);
+      const ease = 1 - Math.pow(1 - t, 3);
+      player.position.lerpVectors(player.start, player.end, ease);
+      player.position.y = 0.35 + Math.sin(t * Math.PI) * 0.72;
+      const wingPulse = Math.sin(t * Math.PI) * 0.45;
+      player.children[5].rotation.z = wingPulse;
+      player.children[6].rotation.z = -wingPulse;
+      if (t >= 1) {
+        player.position.copy(player.end);
+        player.gridLane = player.nextLane;
+        player.moving = false;
+        player.children[5].rotation.z = 0;
+        player.children[6].rotation.z = 0;
+        if (player.gridLane > state.highestLane) {
+          state.highestLane = player.gridLane;
+          state.score = state.highestLane;
+          scoreEl.textContent = state.score;
+          ensureLanes();
+        }
+        if (player.queue) {
+          const next = player.queue;
+          player.queue = null;
+          requestMove(next);
+        }
+      }
+    }
+
+    function updateWorld(delta) {
+      state.lanes.forEach((lane) => {
+        if (lane.type !== 'road' && lane.type !== 'river') return;
+        lane.objects.forEach(({ mesh }) => {
+          mesh.position.x += lane.direction * mesh.userData.speed * delta;
+          const limit = WORLD_WIDTH / 2 + 4.5;
+          if (lane.direction > 0 && mesh.position.x > limit) mesh.position.x = -limit;
+          if (lane.direction < 0 && mesh.position.x < -limit) mesh.position.x = limit;
+        });
+      });
+
+      sparkleRoot.children.forEach((cloud, index) => {
+        cloud.position.x += delta * (0.12 + index * 0.008);
+        if (cloud.position.x > 22) cloud.position.x = -18;
+      });
+    }
+
+    function ensureLanes() {
+      const maxNeeded = state.highestLane + LANES_AHEAD;
+      for (let lane = state.minLane; lane <= maxNeeded; lane++) addLane(lane);
+      state.lanes.forEach((lane, index) => {
+        if (index < state.highestLane - LANES_BEHIND) {
+          laneRoot.remove(lane.ground);
+          lane.decorations.forEach((item) => decoRoot.remove(item));
+          lane.objects.forEach((item) => obstacleRoot.remove(item.mesh));
+          state.lanes.delete(index);
+        }
+      });
+    }
+
+    function checkCollisions(delta) {
+      if (state.gameOver || player.moving) return;
+      const lane = state.lanes.get(player.gridLane);
+      if (!lane) return;
+      const px = player.position.x;
+
+      if (lane.type === 'road') {
+        const hit = lane.objects.some(({ mesh }) => {
+          return Math.abs(mesh.position.x - px) < mesh.userData.halfWidth + 0.42;
+        });
+        if (hit) endGame('撞飞了！', '被玩具车撞了个正着，观察间隙再冲刺。');
+      }
+
+      if (lane.type === 'river') {
+        const log = lane.objects.find(({ mesh }) => Math.abs(mesh.position.x - px) < mesh.userData.halfWidth + 0.42);
+        if (!log) {
+          endGame('落水了！', '小鸡没有踩住木筏，下一次等木筏靠近再跳。');
+          return;
+        }
+        player.position.x += lane.direction * log.mesh.userData.speed * delta;
+        if (Math.abs(player.position.x) > HALF_COLUMNS * TILE + 0.9) {
+          endGame('漂走了！', '木筏把小鸡带出了安全区域。');
+        }
+      }
+    }
+
+    function endGame(title, detail) {
+      if (state.gameOver) return;
+      state.gameOver = true;
+      state.reason = title;
+      state.cameraShake = 0.48;
+      if (state.score > state.best) {
+        state.best = state.score;
+        localStorage.setItem('crossy-three-best', String(state.best));
+        bestEl.textContent = state.best;
+      }
+      resultTitle.textContent = title;
+      resultText.textContent = `${detail} 本局分数 ${state.score}，最佳 ${state.best}。`;
+      overlay.classList.add('show');
+      overlay.setAttribute('aria-hidden', 'false');
+      canvas.classList.remove('vibe');
+      void canvas.offsetWidth;
+      canvas.classList.add('vibe');
+      statusEl.textContent = '按 R、空格或按钮重新开始';
+    }
+
+    function updateCamera(delta) {
+      const target = new THREE.Vector3(player.position.x * 0.28, 0.2, player.position.z - 2.4);
+      const desired = new THREE.Vector3(target.x + 10.5, 13.5, target.z + 12.5);
+      if (state.cameraShake > 0) {
+        state.cameraShake = Math.max(0, state.cameraShake - delta);
+        const shake = Math.sin(performance.now() * 0.06) * state.cameraShake * 0.8;
+        desired.x += shake;
+        desired.y += Math.abs(shake) * 0.35;
+      }
+      camera.position.lerp(desired, 1 - Math.pow(0.001, delta));
+      camera.lookAt(target);
+    }
+
+    function seeded(index) {
+      let seed = Math.imul(index + 1013, 2654435761) ^ state.laneSeed;
+      return () => {
+        seed |= 0;
+        seed = (seed + 0x6D2B79F5) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function loop() {
+      const delta = Math.min(clock.getDelta(), 0.033);
+      updateWorld(delta);
+      updatePlayer(delta);
+      checkCollisions(delta);
+      updateCamera(delta);
+      renderer.render(scene, camera);
+      requestAnimationFrame(loop);
+    }
+  </script>
+
+  <script nomodule>
+    document.querySelector('#error').style.display = 'grid';
+  </script>
+</body>
+</html>
